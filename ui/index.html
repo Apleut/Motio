@@ -10,7 +10,11 @@
   <div class="app">
 
     <div class="preview">
-      <img id="preview" class="preview__stream" src="http://127.0.0.1:5001/stream" alt="Camera preview">
+      <img id="preview" class="preview__stream" alt="Camera preview">
+      <div id="loading" class="preview__loading" role="status" aria-live="polite">
+        <span class="preview__spinner" aria-hidden="true"></span>
+        <span id="loadingMessage">Starting camera and face tracking...</span>
+      </div>
     </div>
 
     <aside class="sidebar">

@@ -1,3 +1,4 @@
+import importlib
 import json
 import sys
 import threading
@@ -7,10 +8,6 @@ from pathlib import Path
 
 import webview
 from flask import Flask, Response, send_from_directory
-
-from motio.capture import generate_frames
-from motio.bridge import Api
-from motio import virtualcam
 
 
 def resource_path(relative_path):
@@ -32,6 +29,10 @@ flask_app = Flask(
     static_url_path=""
 )
 
+_backend_state = {"ready": False, "error": None}
+_backend_state_lock = threading.Lock()
+_backend_started = False
+
 
 @flask_app.route("/")
 def index():
@@ -45,10 +46,56 @@ def assets(filename):
 
 @flask_app.route("/stream")
 def stream():
+    with _backend_state_lock:
+        if _backend_state["error"] is not None:
+            return {"error": _backend_state["error"]}, 503
+        if not _backend_state["ready"]:
+            return {"error": "Camera backend is still starting"}, 503
+
+    from motio.capture import generate_frames
+
     return Response(
         generate_frames(),
         mimetype="multipart/x-mixed-replace; boundary=frame"
     )
+
+
+@flask_app.route("/status")
+def backend_status():
+    with _backend_state_lock:
+        return dict(_backend_state)
+
+
+@flask_app.route("/initialize", methods=["POST"])
+def start_backend():
+    global _backend_started
+
+    with _backend_state_lock:
+        should_start = not _backend_started
+        _backend_started = True
+
+    if should_start:
+        if getattr(sys, "frozen", False):
+            importlib.import_module("pyi_splash").close()
+        threading.Thread(
+            target=initialize_backend,
+            daemon=True
+        ).start()
+
+    return {"starting": True}
+
+
+def initialize_backend():
+    try:
+        importlib.import_module("motio.capture")
+    except Exception as exc:
+        flask_app.logger.exception("Failed to initialize camera backend")
+        with _backend_state_lock:
+            _backend_state["error"] = f"{type(exc).__name__}: {exc}"
+        return
+
+    with _backend_state_lock:
+        _backend_state["ready"] = True
 
 
 def start_flask():
@@ -82,6 +129,9 @@ def main():
     flask_thread.start()
 
     wait_for_flask()
+
+    from motio.bridge import Api
+    from motio import virtualcam
 
     api = Api()
 

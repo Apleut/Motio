@@ -73,7 +73,50 @@ function updateVirtualCamStatus(status) {
   }
 }
 
+function showStartupError(message) {
+  const spinner = document.querySelector('.preview__spinner');
+  document.getElementById('loadingMessage').textContent = message;
+  spinner.hidden = true;
+  document.getElementById('loading').classList.add('preview__loading--error');
+}
+
+function waitForBackend() {
+  fetch('/status')
+    .then((response) => response.json())
+    .then((status) => {
+      if (status.error) {
+        showStartupError(`Camera startup failed: ${status.error}`);
+        return;
+      }
+
+      if (!status.ready) {
+        window.setTimeout(waitForBackend, 250);
+        return;
+      }
+
+      document.getElementById('preview').src = '/stream';
+      document.getElementById('loading').hidden = true;
+      window.pywebview.api.list_cameras().then(populateCameraList);
+    })
+    .catch((error) => {
+      showStartupError(`Unable to check startup status: ${error.message}`);
+    });
+}
+
+function startBackend() {
+  fetch('/initialize', { method: 'POST' })
+    .then((response) => {
+      if (!response.ok) {
+        throw new Error(`Backend startup request failed (${response.status})`);
+      }
+      waitForBackend();
+    })
+    .catch((error) => {
+      showStartupError(`Unable to start camera backend: ${error.message}`);
+    });
+}
+
 window.addEventListener('pywebviewready', () => {
   window.pywebview.api.get_settings().then(applySettings);
-  window.pywebview.api.list_cameras().then(populateCameraList);
+  startBackend();
 });
