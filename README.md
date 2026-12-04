@@ -4,7 +4,8 @@ Motio is a lightweight program that adjusts your camera to track your face using
 
 ## Usage
 
-> [!NOTE] In order to use Motio, you must have OBS Studio installed. Otherwise, the virtual camera output won't work. Additionally, you cannot use the OBS Virtual Camera at the same time as Motio, since they both use the same output device.
+> [!NOTE]
+> In order to use Motio, you must have OBS Studio installed. Otherwise, the virtual camera output won't work. Additionally, you cannot use the OBS Virtual Camera at the same time as Motio, since they both use the same output device.
 
 ### Settings
 Once you open Motio, you can configure the following settings in the side panel:
